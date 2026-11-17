@@ -1,0 +1,15 @@
+{
+  "name": "workagents",
+  "description": "Claude Code agents and standards for work",
+  "owner": {
+    "name": "Ace Rodnel Espanola"
+  },
+  "plugins": [
+    {
+      "name": "work-std",
+      "source": "./plugins/work-std",
+      "description": "Lead main session with developer (Go, Python) and devops (automation, Terraform on AWS) agents; agents only edit the working tree",
+      "category": "standards"
+    }
+  ]
+}

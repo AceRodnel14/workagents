@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(grep *)",
+      "Bash(diff *)",
+      "Bash(stat *)",
+      "Bash(du *)",
+      "Bash(which *)",
+      "Bash(git status *)",
+      "Bash(git blame *)",
+      "Bash(go test *)",
+      "Bash(go vet *)",
+      "Bash(terraform fmt *)",
+      "Bash(terraform validate *)",
+      "Bash(tofu fmt *)",
+      "Bash(tofu validate *)"
+    ],
+    "deny": [
+      "Read(~/.aws/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.kube/**)",
+      "Read(**/.env)"
+    ],
+    "additionalDirectories": [
+      "<path-to-another-work-repo>"
+    ]
+  }
+}

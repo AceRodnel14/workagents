@@ -8,7 +8,7 @@
     {
       "name": "work-std",
       "source": "./plugins/work-std",
-      "description": "Lead main session with developer (Go, Python) and devops (automation, Terraform on AWS) agents; agents only edit the working tree",
+      "description": "Lead main session with developer (Go, Python, web UIs) and devops (automation, Terraform on AWS) agents; agents only edit the working tree",
       "category": "standards"
     }
   ]

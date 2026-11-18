@@ -1,0 +1,82 @@
+{
+  "models": {
+    "opus": "claude-opus-5.5",
+    "sonnet": "claude-sonnet-5.5"
+  },
+  "agent_name": "work-std-{name}",
+  "tools": {
+    "Read": "read",
+    "Grep": "read",
+    "Glob": "read",
+    "Edit": "write",
+    "Write": "write",
+    "Bash": "shell"
+  },
+  "frontmatter_drop": ["color"],
+  "agents": {
+    "lead": {
+      "description": "Main session for work (make it the default with `kiro-cli settings --global chat.defaultAgent work-std-lead`). Splits the user's request, sends work to the developer or devops agent, does small tasks itself and reviews the uncommitted diff.",
+      "body_rewrites": [
+        {
+          "from": "Spawn with the Agent tool as plain subagents (no worktree or remote isolation):",
+          "to": "Delegate with the subagent tool:"
+        }
+      ],
+      "tools": ["read", "write", "shell", "subagent/work-std-developer", "subagent/work-std-devops"],
+      "permissions": {
+        "rules": [
+          {
+            "capability": "subagent",
+            "match": ["work-std-developer", "work-std-devops"],
+            "effect": "allow"
+          }
+        ]
+      },
+      "resources": ["core", "kiro"]
+    },
+    "developer": {
+      "resources": ["core", "kiro", "go", "python", "frontend"]
+    },
+    "devops": {
+      "resources": ["core", "kiro", "terraform", "aws", "devops", "python"]
+    }
+  },
+  "steering": {
+    "core": {"inclusion": "always"},
+    "go": {"inclusion": "fileMatch", "fileMatchPattern": ["**/*.go", "**/go.mod"]},
+    "python": {"inclusion": "fileMatch", "fileMatchPattern": ["**/*.py", "**/pyproject.toml"]},
+    "frontend": {
+      "inclusion": "fileMatch",
+      "fileMatchPattern": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.css",
+        "**/*.html",
+        "**/package.json"
+      ]
+    },
+    "terraform": {"inclusion": "fileMatch", "fileMatchPattern": ["**/*.tf", "**/*.tofu"]},
+    "aws": {"inclusion": "manual"},
+    "devops": {
+      "inclusion": "fileMatch",
+      "fileMatchPattern": ["**/Dockerfile*", "**/*.sh", "**/bitbucket-pipelines.yml"]
+    }
+  },
+  "hooks": {
+    "events": {
+      "SessionStart": "drop",
+      "PreToolUse": "PreToolUse"
+    },
+    "claude_only_matchers": ["Agent", "EnterWorktree", "Artifact", "ArtifactData", "ArtifactComments"],
+    "commands": {
+      "scripts/guard.py": [
+        {"name": "work-std-guard-shell", "matcher": "shell"},
+        {"name": "work-std-guard-mcp", "matcher": "@mcp"}
+      ]
+    },
+    "command": "python3 -B \"{{KIRO_HOME}}/work-std/scripts/kiro_guard.py\"",
+    "timeout": 10
+  }
+}

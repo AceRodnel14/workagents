@@ -54,6 +54,7 @@ These apply in every work session with the work-std plugin. A repo's own convent
 Read the one for the code you touch:
 - Go: {{PLUGIN_ROOT}}/standards/go.md
 - Python: {{PLUGIN_ROOT}}/standards/python.md
+- Frontend (web UIs): {{PLUGIN_ROOT}}/standards/frontend.md
 - Terraform / OpenTofu: {{PLUGIN_ROOT}}/standards/terraform.md
 - AWS: {{PLUGIN_ROOT}}/standards/aws.md
 - DevOps (shell, Dockerfiles, CI, secrets): {{PLUGIN_ROOT}}/standards/devops.md

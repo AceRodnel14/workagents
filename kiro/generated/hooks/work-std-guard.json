@@ -1,0 +1,25 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "work-std-guard-shell",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": {
+        "type": "command",
+        "command": "python3 -B \"{{KIRO_HOME}}/work-std/scripts/kiro_guard.py\""
+      },
+      "timeout": 10
+    },
+    {
+      "name": "work-std-guard-mcp",
+      "trigger": "PreToolUse",
+      "matcher": "@mcp",
+      "action": {
+        "type": "command",
+        "command": "python3 -B \"{{KIRO_HOME}}/work-std/scripts/kiro_guard.py\""
+      },
+      "timeout": 10
+    }
+  ]
+}

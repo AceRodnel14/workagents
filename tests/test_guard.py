@@ -257,4 +257,31 @@ def test_session_start_injects_core_standards():
     context = json.loads(out)["hookSpecificOutput"]["additionalContext"]
     assert "Working tree only" in context
     assert f"{root}/standards/go.md" in context
+    assert f"{root}/standards/frontend.md" in context
     assert "{{PLUGIN_ROOT}}" not in context
+
+
+def test_check_decisions(tmp_path):
+    sys.path.insert(0, str(SCRIPTS))
+    import guard as g
+
+    def check(command: str) -> tuple[str, str]:
+        return g.check({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)})
+
+    assert check("git push")[0] == "deny"
+    assert check("git push")[1]
+    assert check("aws s3 ls")[0] == "ask"
+    assert check("ls") == ("", "")
+    assert g.check({"tool_name": "Read", "tool_input": {}}) == ("", "")
+
+
+def test_check_clears_asks_and_sets_cwd(tmp_path):
+    sys.path.insert(0, str(SCRIPTS))
+    import guard as g
+
+    assert g.check({"tool_name": "Bash", "tool_input": {"command": "aws s3 ls"}})[0] == "ask"
+    assert g.check({"tool_name": "Bash", "tool_input": {"command": "ls"}}) == ("", "")
+    g.check({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": str(tmp_path)})
+    assert g.CWD == str(tmp_path)
+    g.check({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": "/nonexistent-dir"})
+    assert g.CWD == str(tmp_path)

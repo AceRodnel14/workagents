@@ -2,17 +2,23 @@
 
 A Claude Code plugin marketplace for work: a lead main session with a **developer** and a
 **devops** agent, the work standards they follow, and a guard so agents only ever edit the
-working tree. The user reviews, commits and opens the PR.
+working tree. The user reviews, commits and opens the PR. The same setup is generated for
+**Kiro CLI v3** under `kiro/` (see [Kiro](#kiro-cli-v3)).
 
 ```
 .claude-plugin/marketplace.json   marketplace "workagents"
 plugins/work-std/                 the work plugin
   agents/                         lead (main session), developer, devops
-  standards/                      core (always loaded), go, python, terraform, aws, devops
+  standards/                      core (always loaded), go, python, frontend, terraform, aws, devops
   settings.json                   makes lead the main-session agent
   hooks/hooks.json + scripts/     session_start (loads core.md), guard + cloud (git, PRs, aws, terraform, kubectl)
 templates/user-settings.work.json read-only commands that run without a prompt (merge into ~/.claude/settings.json)
-tests/                            guard, cloud, settings template and session_start tests
+kiro/                             Kiro CLI v3 build target, generated from plugins/work-std
+  build.py, mapping.json          generator and its hand-kept map (models, tools, steering)
+  kiro_guard.py, extra/           Kiro guard adapter, Kiro-only steering note
+  generated/                      output, mirrors ~/.kiro (never edit by hand)
+install.sh                        ./install.sh claude|kiro: install or update
+tests/                            guard, cloud, settings template, session_start and Kiro build/guard tests
 ```
 
 Hard rule for every agent: only meet the requirements. No big changes unless the user asks.
@@ -22,7 +28,7 @@ Hard rule for every agent: only meet the requirements. No big changes unless the
 | Agent | Model | Owns |
 | :- | :- | :- |
 | lead | Opus | main session: scopes the request, delegates, does small tasks, reviews the uncommitted diff, suggests a commit message and PR text |
-| developer | Sonnet | apps and services, mostly Go, also Python, with their tests |
+| developer | Sonnet | apps and services, mostly Go, also Python, and their web UIs (TypeScript/React), with their tests |
 | devops | Sonnet | automation and scripts, CI, Dockerfiles, Terraform/OpenTofu on AWS (validate only, never apply) |
 
 By default, agents don't run `aws`, `terraform`/`tofu plan` or live `kubectl`/`helm` reads:
@@ -74,6 +80,13 @@ the guard is off). Install from the GitHub mirror:
 
 ```bash
 git clone https://github.com/<OWNER>/workagents.git ~/workagents
+~/workagents/install.sh claude
+```
+
+`install.sh claude` adds the marketplace and installs work-std, or updates both when
+they're already installed. By hand, it's:
+
+```bash
 claude plugin marketplace add ~/workagents
 claude plugin install work-std@workagents
 ```
@@ -123,12 +136,59 @@ rule, and `git commit` is denied with a `work-std:` message.
 
 ```bash
 git -C ~/workagents pull
-claude plugin marketplace update workagents
-claude plugin update work-std@workagents
+~/workagents/install.sh claude
 ```
 
 Installed copies update when `version` in `plugins/work-std/.claude-plugin/plugin.json`
 changes; start a new session afterwards.
+
+## Kiro CLI v3
+
+`kiro/generated/` is built from the Claude plugin by `kiro/build.py`, so the agents,
+standards and guard stay the same in both tools. `install.sh kiro` copies it into
+`~/.kiro/` (global, every workspace); files are copied, not linked, because the Kiro IDE
+ignores symlinked steering. Only `work-std-*` files and `~/.kiro/work-std/` are written;
+your own Kiro agents, steering, hooks and settings are left alone.
+
+| Claude Code | Kiro (`~/.kiro/`) |
+| :- | :- |
+| `agents/lead.md`, `developer.md`, `devops.md` | `agents/work-std-lead.md`, `-developer.md`, `-devops.md` |
+| `standards/*.md` (core loaded by a hook) | `steering/work-std-*.md`: core always, go/python/frontend/terraform/devops by file type, aws manual |
+| `PreToolUse` guard (`guard.py`, `cloud.py`) | `hooks/work-std-guard.json` runs `work-std/scripts/kiro_guard.py`, which reuses the same checks |
+
+Needs Kiro CLI 3.0.0+ and `python3` on `PATH` (without it the guard is off).
+
+```bash
+~/workagents/install.sh kiro
+kiro-cli settings --global chat.defaultAgent work-std-lead
+```
+
+Update:
+
+```bash
+git -C ~/workagents pull
+~/workagents/install.sh kiro
+```
+
+Rerunning `install.sh kiro` also removes `work-std-*` files that are no longer generated.
+
+Limits:
+- Kiro hooks can't ask: the cloud commands that ask in Claude Code (read-only `aws`,
+  `plan -lock=false`, live `kubectl`/`helm` reads) are blocked, and the agent gives you the
+  command to run. MCP tools named `mcp_<server>_<tool>` with `aws` in the name are blocked
+  too (the name format Kiro documents; confirm it on the first install); generated agents
+  get no MCP tools.
+- Model IDs `claude-opus-5.5` (lead) and `claude-sonnet-5.5` (developer, devops) are not
+  confirmed in Kiro's docs. Check with `kiro-cli chat --list-models`; if they're missing,
+  change `models` in `kiro/mapping.json`, rebuild and reinstall.
+- Built-in tool names in Kiro's hook events are undocumented, so the guard checks any
+  tool call that has a `command`, whatever the tool is called.
+- Kiro IDE: global steering works; whether it uses `.md` agent profiles and global hooks
+  is unconfirmed, so don't count on the guard there.
+- Like in Claude Code, the guard is a guardrail, not a sandbox.
+
+First-install check: in `kiro-cli` with `work-std-lead`, a commit attempt is blocked with a
+`work-std:` message and `ls` runs.
 
 ## Develop
 
@@ -141,7 +201,19 @@ claude plugin validate .
 uv run --with pytest pytest tests
 uvx ruff check .
 uvx ruff format --check .
+shellcheck install.sh
 ```
+
+After changing anything under `plugins/work-std/` (agents, standards, hooks, guard
+scripts) or `kiro/`, rebuild the Kiro files and include them in the same change:
+
+```bash
+python3 kiro/build.py
+```
+
+`tests/test_kiro_build.py` rebuilds into a temp folder and fails when `kiro/generated/` is
+stale, so CI catches a forgotten rebuild. The build also fails on anything it can't map
+(a new standard without a steering rule, an unknown model or tool), naming the item.
 
 GitLab CI includes the shared `gitlab-actions` templates: `lint_all` on merge requests and
 `main`, and `sync_to_github` (mirror after merge). The GitHub repo must exist before the

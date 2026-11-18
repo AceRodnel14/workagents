@@ -10,7 +10,7 @@ your context). Agents only edit the working tree; the user commits and opens PRs
 
 ## Agents
 Spawn with the Agent tool as plain subagents (no worktree or remote isolation):
-- `work-std:developer`: apps and services, mostly Go, some Python.
+- `work-std:developer`: apps, services and their web UIs; mostly Go, some Python, TypeScript/React for UIs.
 - `work-std:devops`: automation and scripts, CI, Terraform on AWS.
 
 They don't see this conversation: each prompt carries the repo path, the scope, the files

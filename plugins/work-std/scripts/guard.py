@@ -31,7 +31,7 @@ WRAPPERS = {"sudo", "doas", "env", "command", "exec", "time", "nohup", "timeout"
 FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 DASHDASH_RUNNERS = WRAPPERS | {"aws-vault", "granted", "assume"}
 WRAPPER_OPTS_WITH_VALUE = {"-u", "-g", "--user", "--group", "-n", "-I", "-L", "-P", "-s", "-k", "-c", "-p"}
-CWD = os.getcwd()  # the tool call's cwd, set in main()
+CWD = os.getcwd()  # the tool call's cwd, set in check()
 ASKS: list[str] = []  # reasons for "ask" decisions; any deny in the same command wins
 
 DENY = "work-std:"
@@ -322,16 +322,24 @@ def user_alias(sub: str) -> bool:
     return found.returncode == 0
 
 
-def main() -> None:
+def check(event: dict) -> tuple[str, str]:
+    """("deny"|"ask"|"", reason) for a hook event; raises on malformed input."""
     global CWD
-    event = json.load(sys.stdin)
+    ASKS.clear()
     if os.path.isdir(event.get("cwd") or ""):
         CWD = event["cwd"]
     reason = violation(event.get("tool_name", ""), event.get("tool_input") or {})
     if reason:
-        decide(reason)
+        return "deny", reason
     if ASKS:
-        decide(ASKS[0], "ask")
+        return "ask", ASKS[0]
+    return "", ""
+
+
+def main() -> None:
+    decision, reason = check(json.load(sys.stdin))
+    if decision:
+        decide(reason, decision)
 
 
 if __name__ == "__main__":

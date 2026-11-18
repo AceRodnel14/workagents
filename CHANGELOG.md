@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.1 - 2026-11-18
+
+- Frontend: new `standards/frontend.md` (repo stack first; new UIs default to React +
+  TypeScript + Vite, typed API client, bundled assets, lint/type-check/test/build before
+  reporting); the `developer` agent also owns web UIs.
+- Kiro CLI v3 build target: `kiro/build.py` generates `kiro/generated/` (agents
+  `work-std-*`, steering from the standards, a `PreToolUse` guard hook) from the Claude
+  plugin using `kiro/mapping.json`; `kiro/kiro_guard.py` reuses `guard.py` (new shared
+  `check()`) and blocks with exit 2, ask becomes deny. A test fails when the generated
+  files are stale.
+- `install.sh claude|kiro`: installs or updates work-std for Claude Code, or copies the
+  Kiro files into `~/.kiro/` and prunes stale `work-std-*` files.
+
 ## 0.1.0 - 2026-11-17
 
 - Marketplace `workagents` with the `work-std` plugin: `lead` main session (Opus),

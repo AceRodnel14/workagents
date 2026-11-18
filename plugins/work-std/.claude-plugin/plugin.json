@@ -1,10 +1,10 @@
 {
   "name": "work-std",
   "displayName": "Work Standards",
-  "version": "0.1.0",
-  "description": "Work standards: a lead main session with developer (Go, Python) and devops (automation, Terraform on AWS) agents; agents only edit the working tree",
+  "version": "0.1.1",
+  "description": "Work standards: a lead main session with developer (Go, Python, web UIs) and devops (automation, Terraform on AWS) agents; agents only edit the working tree",
   "author": {
     "name": "Ace Rodnel Espanola"
   },
-  "keywords": ["standards", "agents", "go", "python", "terraform", "aws"]
+  "keywords": ["standards", "agents", "go", "python", "typescript", "react", "terraform", "aws"]
 }

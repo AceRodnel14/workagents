@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-ADAPTER = Path(__file__).resolve().parents[1] / "kiro/generated/work-std/scripts/kiro_guard.py"
+ADAPTER = Path(__file__).resolve().parents[1] / "adapters/kiro/generated/work-std/scripts/kiro_guard.py"
 
 
 def run(stdin: str) -> subprocess.CompletedProcess:

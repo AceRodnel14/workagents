@@ -1,0 +1,30 @@
+{
+  "tool": "claude",
+  "out": "adapters/claude/work-std",
+  "standards": {
+    "dest": "standards/{name}.md",
+    "ref": "{{PLUGIN_ROOT}}/standards/{name}.md",
+    "front_matter": {}
+  },
+  "roles": {
+    "dest": "agents/{name}.md",
+    "ref": "${CLAUDE_PLUGIN_ROOT}/standards/{name}.md",
+    "models": {"opus": "opus", "sonnet": "sonnet"},
+    "front_matter": {
+      "lead": {"color": "cyan"},
+      "developer": {"color": "blue", "tools": {"raw": "Read, Edit, Write, Bash, Grep, Glob"}},
+      "devops": {"color": "orange", "tools": {"raw": "Read, Edit, Write, Bash, Grep, Glob"}}
+    }
+  },
+  "rewrites": [],
+  "append": {"core": "adapters/claude/source/work-std/notes/core-claude.md"},
+  "copy": [
+    ["adapters/claude/source/work-std/.claude-plugin", ".claude-plugin"],
+    ["adapters/claude/source/work-std/hooks", "hooks"],
+    ["adapters/claude/source/work-std/scripts", "scripts"],
+    ["adapters/claude/source/work-std/settings.json", "settings.json"],
+    ["core/scripts", "scripts"]
+  ],
+  "files": {},
+  "token_allow": []
+}

@@ -1,0 +1,16 @@
+{
+  "work-std-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B \"{{AGY_HOME}}/work-std/scripts/antigravity_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "tool": "antigravity",
+  "out": "adapters/antigravity/generated",
+  "standards": {
+    "dest": "rules/work-std-{name}.md",
+    "ref": "{{AGY_HOME}}/rules/work-std-{name}.md",
+    "front_matter": {
+      "*": {"trigger": "manual"},
+      "core": {"trigger": "always_on"}
+    }
+  },
+  "roles": {
+    "dest": "agents/work-std-{name}.md",
+    "models": {"opus": "pro", "sonnet": "flash"},
+    "json_values": true,
+    "bare_ref": "work-std-{name}.md",
+    "front_matter": {
+      "*": {"name": "work-std-{name}", "mainAgent": false, "subagent": true},
+      "lead": {"mainAgent": true, "subagent": false}
+    }
+  },
+  "rewrites": [["work-std:", "work-std-"]],
+  "append": {"core": "adapters/antigravity/extra/rules/work-std-antigravity.md"},
+  "copy": [
+    ["core/scripts/guard_rules.py", "work-std/scripts/guard_rules.py"],
+    ["core/scripts/cloud.py", "work-std/scripts/cloud.py"],
+    ["adapters/antigravity/scripts/antigravity_guard.py", "work-std/scripts/antigravity_guard.py"]
+  ],
+  "files": {
+    "hooks.json": {
+      "work-std-guard": {
+        "PreToolUse": [
+          {
+            "matcher": "*",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "python3 -B \"{{AGY_HOME}}/work-std/scripts/antigravity_guard.py\"",
+                "timeout": 10
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "token_allow": []
+}

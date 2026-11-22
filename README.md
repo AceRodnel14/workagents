@@ -1,24 +1,28 @@
 # workagents
 
-A Claude Code plugin marketplace for work: a lead main session with a **developer** and a
+The work agent setup for three tools: **Claude Code** (a plugin marketplace), **Kiro CLI v3**
+and **Google Antigravity** (experimental). A lead main session with a **developer** and a
 **devops** agent, the work standards they follow, and a guard so agents only ever edit the
-working tree. The user reviews, commits and opens the PR. The same setup is generated for
-**Kiro CLI v3** under `kiro/` (see [Kiro](#kiro-cli-v3)).
+working tree. The user reviews, commits and opens the PR. Standards, roles and guard rules
+are written once in `core/`; `build.py` generates each tool's files and `install.sh` installs them.
 
 ```
-.claude-plugin/marketplace.json   marketplace "workagents"
-plugins/work-std/                 the work plugin
-  agents/                         lead (main session), developer, devops
+core/                             tool-agnostic source of truth
   standards/                      core (always loaded), go, python, frontend, terraform, aws, devops
-  settings.json                   makes lead the main-session agent
-  hooks/hooks.json + scripts/     session_start (loads core.md), guard + cloud (git, PRs, aws, terraform, kubectl)
+  roles/                          lead (main session), developer, devops
+  scripts/                        guard_rules.py (shell rules: git, PRs, wrappers) + cloud.py (aws, terraform, kubectl)
+build.py                          core/ + adapters/<tool>/mapping.json -> generated files (committed)
+install.sh                        ./install.sh claude|kiro|antigravity: install or update
+.claude-plugin/marketplace.json   marketplace "workagents" (source adapters/claude/work-std)
+adapters/claude/
+  source/work-std/                hand-written Claude parts: plugin.json, settings.json (lead = main agent),
+                                  hooks, scripts (session_start, guard entry), notes/core-claude.md
+  work-std/                       GENERATED work plugin (never edit by hand)
+adapters/kiro/                    mapping.json, scripts/kiro_guard.py, extra/ steering note, generated/ (mirrors ~/.kiro)
+adapters/antigravity/             mapping.json, scripts/antigravity_guard.py, extra/ rule note,
+                                  generated/ (mirrors ~/.gemini/config)
 templates/user-settings.work.json read-only commands that run without a prompt (merge into ~/.claude/settings.json)
-kiro/                             Kiro CLI v3 build target, generated from plugins/work-std
-  build.py, mapping.json          generator and its hand-kept map (models, tools, steering)
-  kiro_guard.py, extra/           Kiro guard adapter, Kiro-only steering note
-  generated/                      output, mirrors ~/.kiro (never edit by hand)
-install.sh                        ./install.sh claude|kiro: install or update
-tests/                            guard, cloud, settings template, session_start and Kiro build/guard tests
+tests/                            guard, cloud, build, per-tool guards, install, settings template
 ```
 
 Hard rule for every agent: only meet the requirements. No big changes unless the user asks.
@@ -36,7 +40,7 @@ they give you the command with a one-line explanation, and you run it.
 
 ## What the guard denies
 
-A `PreToolUse` hook (`plugins/work-std/scripts/guard.py`) denies:
+A `PreToolUse` hook (shared rules in `core/scripts/guard_rules.py`, one entry per tool) denies:
 - git commands that change history or refs, or can lose uncommitted work: `commit`, `push`,
   `pull`, `merge`, `rebase`, `cherry-pick`, `revert`, `am`, `reset`, `restore`, `clean`
   (except dry runs), `checkout` with `--`/`.`/`-f`/`-b`, `switch -c`, `stash` (except
@@ -45,10 +49,12 @@ A `PreToolUse` hook (`plugins/work-std/scripts/guard.py`) denies:
   `symbolic-ref`, `reflog expire/delete` and similar; creating git aliases, and running
   any alias from the user's or repo's git config;
 - PR/MR creation: `gh pr`, `glab mr`, `bb`, or `curl`/`gh api` writes to a pull-requests API (reads are allowed);
-- git worktrees, agents with worktree or remote isolation;
-- Artifact publishing and deleting, and Artifact data/comment writes.
+- git worktrees, agents with worktree or remote isolation (Antigravity: subagents with
+  `Workspace: branch`);
+- Claude Code: Artifact publishing and deleting, and Artifact data/comment writes;
+- Kiro and Antigravity: MCP tools of an AWS server.
 
-Cloud commands (`plugins/work-std/scripts/cloud.py`):
+Cloud commands (`core/scripts/cloud.py`):
 
 | Command | Runs | Asks you first | Denied |
 | :- | :- | :- | :- |
@@ -68,12 +74,14 @@ It is a guardrail, not a sandbox: git run through a variable (`$g push`), a scri
 (`python -c "subprocess..."`) isn't seen, nor is aws or terraform run from `make`, boto3,
 or an `endpoint_url` set in `~/.aws/config`. Read-only `get-` calls can still return
 sensitive config (Lambda or ECS environment variables); IAM is the backstop. If the guard
-itself errors, it blocks the call. Don't run work-std sessions in bypass-permissions mode:
+itself errors, it blocks the call (since 1.0.0 a rule error on a Claude Bash call is a deny
+message rather than an exit code; both block). Don't run work-std sessions in bypass-permissions mode:
 the "asks you first" prompts aren't guaranteed there.
 
 ## Install on the work machine
 
 Work machine only: with work-std enabled, its guard blocks commits, so don't enable it at home.
+Kiro and Antigravity are optional (see their sections below).
 
 Needs Claude Code, `git` and `python3` on `PATH` (the hooks run with `python3`; without it
 the guard is off). Install from the GitHub mirror:
@@ -139,13 +147,15 @@ git -C ~/workagents pull
 ~/workagents/install.sh claude
 ```
 
-Installed copies update when `version` in `plugins/work-std/.claude-plugin/plugin.json`
-changes; start a new session afterwards.
+The marketplace is added from the clone (a directory source), so Claude Code reads the
+plugin straight from the folder: the pull takes effect at the next session or
+`/reload-plugins`. Git-sourced installs update when `version` in
+`adapters/claude/source/work-std/.claude-plugin/plugin.json` changes.
 
 ## Kiro CLI v3
 
-`kiro/generated/` is built from the Claude plugin by `kiro/build.py`, so the agents,
-standards and guard stay the same in both tools. `install.sh kiro` copies it into
+`adapters/kiro/generated/` is built from `core/` by `build.py`, so the agents,
+standards and guard rules stay the same in every tool. `install.sh kiro` copies it into
 `~/.kiro/` (global, every workspace); files are copied, not linked, because the Kiro IDE
 ignores symlinked steering. Only `work-std-*` files and `~/.kiro/work-std/` are written;
 your own Kiro agents, steering, hooks and settings are left alone.
@@ -154,7 +164,7 @@ your own Kiro agents, steering, hooks and settings are left alone.
 | :- | :- |
 | `agents/lead.md`, `developer.md`, `devops.md` | `agents/work-std-lead.md`, `-developer.md`, `-devops.md` |
 | `standards/*.md` (core loaded by a hook) | `steering/work-std-*.md`: core always, go/python/frontend/terraform/devops by file type, aws manual |
-| `PreToolUse` guard (`guard.py`, `cloud.py`) | `hooks/work-std-guard.json` runs `work-std/scripts/kiro_guard.py`, which reuses the same checks |
+| `PreToolUse` guard (`guard.py`, `cloud.py`) | `hooks/work-std-guard.json` runs `work-std/scripts/kiro_guard.py`, which calls the same `guard_rules.py` |
 
 Needs Kiro CLI 3.0.0+ and `python3` on `PATH` (without it the guard is off).
 
@@ -180,7 +190,7 @@ Limits:
   get no MCP tools.
 - Model IDs `claude-opus-5.5` (lead) and `claude-sonnet-5.5` (developer, devops) are not
   confirmed in Kiro's docs. Check with `kiro-cli chat --list-models`; if they're missing,
-  change `models` in `kiro/mapping.json`, rebuild and reinstall.
+  change `models` in `adapters/kiro/mapping.json`, rebuild and reinstall.
 - Built-in tool names in Kiro's hook events are undocumented, so the guard checks any
   tool call that has a `command`, whatever the tool is called.
 - Kiro IDE: global steering works; whether it uses `.md` agent profiles and global hooks
@@ -189,6 +199,35 @@ Limits:
 
 First-install check: in `kiro-cli` with `work-std-lead`, a commit attempt is blocked with a
 `work-std:` message and `ls` runs.
+
+## Antigravity (experimental)
+
+`install.sh antigravity` copies `adapters/antigravity/generated/` into `~/.gemini/config/`
+(`AGY_HOME`), read by the Antigravity App, CLI and IDE: `rules/work-std-*.md` (core always on,
+the other standards manual), `agents/work-std-{lead,developer,devops}.md` (lead is the main
+agent), `hooks.json` (one `PreToolUse` guard for every tool) and `work-std/scripts/`. It never
+writes `~/.gemini/GEMINI.md`, `AGENTS.md` or the CLI settings. If you already have a
+`hooks.json`, install stops and prints the entries to merge by hand.
+
+```bash
+~/workagents/install.sh antigravity
+```
+
+Then select `work-std-lead` in `/agents`. Update: pull, then rerun the same command.
+
+Limits, all unconfirmed on a real install:
+- The guard uses the same shell rules; cloud commands that ask in Claude Code ask here too.
+  It also denies AWS MCP tools (`mcp_<server>_<tool>` or `call_mcp_tool` with an AWS server)
+  and subagents in a separate worktree (`Workspace: branch`).
+- What Antigravity does when a hook crashes or times out isn't documented; the guard blocks on
+  its own errors. Which tool name a hook sees for lazy MCP calls and the exact argument casing
+  are undocumented too.
+- The built-in research and browser subagents can't be removed; keeping the lead to its two
+  agents is prompt convention only.
+- Models: lead `pro`, developer and devops `flash`.
+- Optional second layer for the CLI, added by hand to `~/.gemini/antigravity-cli/settings.json`:
+  `"permissions": {"deny": ["git push*", "git commit*", "gh pr create*"]}` (check the key
+  names against the CLI docs first). IAM stays the real control.
 
 ## Develop
 
@@ -204,15 +243,17 @@ uvx ruff format --check .
 shellcheck install.sh
 ```
 
-After changing anything under `plugins/work-std/` (agents, standards, hooks, guard
-scripts) or `kiro/`, rebuild the Kiro files and include them in the same change:
+After changing anything under `core/` or `adapters/` (mappings, source, scripts, notes),
+rebuild and include the generated files in the same change:
 
 ```bash
-python3 kiro/build.py
+python3 build.py
+python3 build.py --check
 ```
 
-`tests/test_kiro_build.py` rebuilds into a temp folder and fails when `kiro/generated/` is
-stale, so CI catches a forgotten rebuild. The build also fails on anything it can't map
+`tests/test_build.py` rebuilds every tool into a temp folder and fails when a generated tree
+is stale, so CI catches a forgotten rebuild. Never edit `adapters/claude/work-std/` or the
+`generated/` folders by hand. The install tests need `bash` and skip without it (CI's image). The build also fails on anything it can't map
 (a new standard without a steering rule, an unknown model or tool), naming the item.
 
 GitLab CI includes the shared `gitlab-actions` templates: `lint_all` on merge requests and
@@ -222,4 +263,4 @@ to GitHub.
 
 ---
 
-_Developed with assistance from Claude (Claude Opus 5.5)._
+_Developed with assistance from AI (Claude Opus 5.5 and Claude Sonnet 5.5 in Claude Code)._

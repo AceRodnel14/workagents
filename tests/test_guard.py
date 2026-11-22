@@ -1,13 +1,14 @@
 """work-std PreToolUse guard: pipe hook JSON in, check the decision."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "plugins/work-std/scripts"
+SCRIPTS = Path(__file__).resolve().parents[1] / "adapters/claude/work-std/scripts"
 
 
 def guard(tool: str = "Bash", cwd: str = "/", **tool_input) -> str:
@@ -278,10 +279,11 @@ def test_check_decisions(tmp_path):
 def test_check_clears_asks_and_sets_cwd(tmp_path):
     sys.path.insert(0, str(SCRIPTS))
     import guard as g
+    import guard_rules as rules
 
     assert g.check({"tool_name": "Bash", "tool_input": {"command": "aws s3 ls"}})[0] == "ask"
     assert g.check({"tool_name": "Bash", "tool_input": {"command": "ls"}}) == ("", "")
     g.check({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": str(tmp_path)})
-    assert g.CWD == str(tmp_path)
+    assert rules.CWD == str(tmp_path)
     g.check({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": "/nonexistent-dir"})
-    assert g.CWD == str(tmp_path)
+    assert rules.CWD == os.getcwd()  # an unusable cwd falls back to the process's own

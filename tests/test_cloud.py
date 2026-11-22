@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-GUARD = Path(__file__).resolve().parents[1] / "plugins/work-std/scripts/guard.py"
+GUARD = Path(__file__).resolve().parents[1] / "adapters/claude/work-std/scripts/guard.py"
 
 
 def decision(command: str) -> str:

@@ -1,0 +1,108 @@
+{
+  "tool": "kiro",
+  "out": "adapters/kiro/generated",
+  "standards": {
+    "dest": "steering/work-std-{name}.md",
+    "ref": "~/.kiro/steering/work-std-{name}.md",
+    "front_matter": {
+      "*": {"inclusion": "manual"},
+      "core": {"inclusion": "always"},
+      "go": {"inclusion": "fileMatch", "fileMatchPattern": ["**/*.go", "**/go.mod"]},
+      "python": {"inclusion": "fileMatch", "fileMatchPattern": ["**/*.py", "**/pyproject.toml"]},
+      "frontend": {
+        "inclusion": "fileMatch",
+        "fileMatchPattern": [
+          "**/*.ts",
+          "**/*.tsx",
+          "**/*.js",
+          "**/*.jsx",
+          "**/*.css",
+          "**/*.html",
+          "**/package.json"
+        ]
+      },
+      "terraform": {"inclusion": "fileMatch", "fileMatchPattern": ["**/*.tf", "**/*.tofu"]},
+      "aws": {"inclusion": "manual"},
+      "devops": {
+        "inclusion": "fileMatch",
+        "fileMatchPattern": ["**/Dockerfile*", "**/*.sh", "**/bitbucket-pipelines.yml"]
+      }
+    }
+  },
+  "roles": {
+    "dest": "agents/work-std-{name}.md",
+    "models": {"opus": "claude-opus-5.5", "sonnet": "claude-sonnet-5.5"},
+    "json_values": true,
+    "bare_ref": "work-std-{name}.md",
+    "front_matter": {
+      "*": {"name": "work-std-{name}"},
+      "lead": {
+        "description": "Main session for work (make it the default with `kiro-cli settings --global chat.defaultAgent work-std-lead`). Splits the user's request, sends work to the developer or devops agent, does small tasks itself and reviews the uncommitted diff.",
+        "tools": ["read", "write", "shell", "subagent/work-std-developer", "subagent/work-std-devops"],
+        "resources": ["file://~/.kiro/steering/work-std-core.md", "file://~/.kiro/steering/work-std-kiro.md"],
+        "permissions": {
+          "rules": [
+            {
+              "capability": "subagent",
+              "match": ["work-std-developer", "work-std-devops"],
+              "effect": "allow"
+            }
+          ]
+        }
+      },
+      "developer": {
+        "tools": ["read", "write", "shell"],
+        "resources": [
+          "file://~/.kiro/steering/work-std-core.md",
+          "file://~/.kiro/steering/work-std-kiro.md",
+          "file://~/.kiro/steering/work-std-go.md",
+          "file://~/.kiro/steering/work-std-python.md",
+          "file://~/.kiro/steering/work-std-frontend.md"
+        ]
+      },
+      "devops": {
+        "tools": ["read", "write", "shell"],
+        "resources": [
+          "file://~/.kiro/steering/work-std-core.md",
+          "file://~/.kiro/steering/work-std-kiro.md",
+          "file://~/.kiro/steering/work-std-terraform.md",
+          "file://~/.kiro/steering/work-std-aws.md",
+          "file://~/.kiro/steering/work-std-devops.md",
+          "file://~/.kiro/steering/work-std-python.md"
+        ]
+      }
+    }
+  },
+  "rewrites": [
+    ["Start them as subagents in this workspace (no separate worktree, branch or remote copy):", "Delegate with the subagent tool:"],
+    ["work-std:", "work-std-"]
+  ],
+  "copy": [
+    ["core/scripts/guard_rules.py", "work-std/scripts/guard_rules.py"],
+    ["core/scripts/cloud.py", "work-std/scripts/cloud.py"],
+    ["adapters/kiro/scripts/kiro_guard.py", "work-std/scripts/kiro_guard.py"],
+    ["adapters/kiro/extra/steering/work-std-kiro.md", "steering/work-std-kiro.md"]
+  ],
+  "files": {
+    "hooks/work-std-guard.json": {
+      "version": "v1",
+      "hooks": [
+        {
+          "name": "work-std-guard-shell",
+          "trigger": "PreToolUse",
+          "matcher": "shell",
+          "action": {"type": "command", "command": "python3 -B \"{{KIRO_HOME}}/work-std/scripts/kiro_guard.py\""},
+          "timeout": 10
+        },
+        {
+          "name": "work-std-guard-mcp",
+          "trigger": "PreToolUse",
+          "matcher": "@mcp",
+          "action": {"type": "command", "command": "python3 -B \"{{KIRO_HOME}}/work-std/scripts/kiro_guard.py\""},
+          "timeout": 10
+        }
+      ]
+    }
+  },
+  "token_allow": []
+}

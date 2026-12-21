@@ -2,6 +2,7 @@
 
 ## 1.0.0 - 2026-11-23
 
+- Merge requests make code-check reports available to reviewers.
 - **Breaking: multi-tool layout**, the same approach as agentic-config 1.0.0. Standards, roles and
   guard rules are written once in tool-agnostic `core/` (`standards/`, `roles/`,
   `scripts/guard_rules.py` with `check_shell()`, `scripts/cloud.py`). A root `build.py` (stdlib;
